@@ -1,14 +1,11 @@
 window.FILM = {
   duration: 34,
-  camera: {
-    start: { lat: 51.44, lon: 4.93, alt: 9000 },
-    keyframes: [
-      { t: 0, lat: 51.44, lon: 4.93, alt: 4200, pitch: 28 },
-      { t: 9, lat: 51.44, lon: 4.93, alt: 1600, pitch: 38 },
-      { t: 19, lat: 54.71, lon: 20.45, alt: 2600, pitch: 32 },
-      { t: 28, lat: 51.44, lon: 4.93, alt: 5500, pitch: 25 }
-    ]
-  },
+  camera: [
+    { t: 0, lat: 51.44, lon: 4.93, alt: 4200, pitch: 28 },
+    { t: 9, lat: 51.44, lon: 4.93, alt: 1600, pitch: 38 },
+    { t: 19, lat: 54.71, lon: 20.45, alt: 2600, pitch: 32 },
+    { t: 28, lat: 51.44, lon: 4.93, alt: 5500, pitch: 25 }
+  ],
   zones: [
     { lat: 51.44, lon: 4.93, radiusKm: 18, color: "#ff3b30", label: "Baarle-Nassau / Baarle-Hertog" },
     { lat: 54.71, lon: 20.45, radiusKm: 85, color: "#38bdf8", label: "Kaliningrad" }
