@@ -19,9 +19,37 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y ffmpeg fonts-noto-color-emoji
+          pip install edge-tts
           npm init -y
           npm install playwright
           npx playwright install chromium
+
+      - name: Generate AI Voiceover
+        run: |
+          node -e '
+            const fs = require("fs");
+            const { execFileSync } = require("child_process");
+            global.window = {};
+            require("./film.js");
+            const F = window.FILM;
+            if (F.audio && fs.existsSync(F.audio)) process.exit(0);
+            const caps = F.captions || [];
+            if (!caps.length) process.exit(0);
+            const inputs = [], filters = [], labels = [];
+            caps.forEach(([start, end, text], i) => {
+              const file = `clip_${i}.mp3`;
+              execFileSync("edge-tts", ["--voice", "en-US-AndrewNeural", "--text", text, "--write-media", file], { stdio: "inherit" });
+              inputs.push("-i", file);
+              const ms = Math.round(start * 1000);
+              filters.push(`[${i}:a]adelay=${ms}|${ms}[a${i}]`);
+              labels.push(`[a${i}]`);
+            });
+            const mix = caps.length > 1
+              ? `${labels.join("")}amix=inputs=${caps.length}:duration=longest:normalize=0,apad=whole_dur=${F.duration}[out]`
+              : `${labels[0]}apad=whole_dur=${F.duration}[out]`;
+            execFileSync("ffmpeg", ["-y", "-loglevel", "error", ...inputs, "-filter_complex", [...filters, mix].join(";"), "-map", "[out]", "-t", String(F.duration), "-c:a", "libmp3lame", "-q:a", "2", "voiceover.mp3"], { stdio: "inherit" });
+            fs.appendFileSync("film.js", "\nwindow.FILM.audio = \"voiceover.mp3\";\n");
+          '
 
       - name: Render MP4
         run: |
