@@ -24,7 +24,7 @@ jobs:
           npm install playwright
           npx playwright install chromium
 
-      - name: Generate AI Voiceover
+      - name: Generate Expressive Voiceover + Ambience
         run: |
           node -e '
             const fs = require("fs");
@@ -35,19 +35,57 @@ jobs:
             if (F.audio && fs.existsSync(F.audio)) process.exit(0);
             const caps = F.captions || [];
             if (!caps.length) process.exit(0);
+
             const inputs = [], filters = [], labels = [];
             caps.forEach(([start, end, text], i) => {
               const file = `clip_${i}.mp3`;
-              execFileSync("edge-tts", ["--voice", "en-US-AndrewNeural", "--text", text, "--write-media", file], { stdio: "inherit" });
+              execFileSync("edge-tts", [
+                "--voice", "en-US-BrianMultilingualNeural",
+                "--rate=+8%",
+                "--pitch=+2Hz",
+                "--text", text,
+                "--write-media", file
+              ], { stdio: "inherit" });
               inputs.push("-i", file);
               const ms = Math.round(start * 1000);
               filters.push(`[${i}:a]adelay=${ms}|${ms}[a${i}]`);
               labels.push(`[a${i}]`);
             });
-            const mix = caps.length > 1
-              ? `${labels.join("")}amix=inputs=${caps.length}:duration=longest:normalize=0,apad=whole_dur=${F.duration}[out]`
-              : `${labels[0]}apad=whole_dur=${F.duration}[out]`;
-            execFileSync("ffmpeg", ["-y", "-loglevel", "error", ...inputs, "-filter_complex", [...filters, mix].join(";"), "-map", "[out]", "-t", String(F.duration), "-c:a", "libmp3lame", "-q:a", "2", "voiceover.mp3"], { stdio: "inherit" });
+
+            const hasBgm = fs.existsSync("bgm.mp3");
+            const bgmIdx = caps.length;
+            if (hasBgm) {
+              inputs.push("-stream_loop", "-1", "-i", "bgm.mp3");
+            } else {
+              // Subtle warm cinematic drone so there is no dead silence
+              inputs.push("-f", "lavfi", "-i", `anoisesrc=c=pink:a=0.015:d=${F.duration}`);
+            }
+
+            const voiceMix = caps.length > 1
+              ? `${labels.join("")}amix=inputs=${caps.length}:duration=longest:normalize=0`
+              : `${labels[0]}anull`;
+
+            // Broadcast polish on voice (warm bass, crisp presence, tight compression)
+            filters.push(`${voiceMix},highpass=f=80,equalizer=f=180:t=q:w=1:g=2,equalizer=f=3500:t=q:w=1.5:g=3,acompressor=threshold=-18dB:ratio=3:attack=10:release=120,apad=whole_dur=${F.duration}[voice]`);
+
+            // Soften background bed under the narrator
+            const bgmFilter = hasBgm
+              ? `[${bgmIdx}:a]volume=0.14,afade=t=in:d=1,afade=t=out:st=${Math.max(0, F.duration - 2)}:d=2[bgm]`
+              : `[${bgmIdx}:a]lowpass=f=240,volume=0.6,afade=t=in:d=1,afade=t=out:st=${Math.max(0, F.duration - 2)}:d=2[bgm]`;
+            filters.push(bgmFilter);
+
+            filters.push(`[voice][bgm]amix=inputs=2:duration=first:normalize=0,loudnorm=I=-14:TP=-1.5:LRA=9[out]`);
+
+            execFileSync("ffmpeg", [
+              "-y", "-loglevel", "error",
+              ...inputs,
+              "-filter_complex", filters.join(";"),
+              "-map", "[out]",
+              "-t", String(F.duration),
+              "-c:a", "libmp3lame", "-q:a", "2",
+              "voiceover.mp3"
+            ], { stdio: "inherit" });
+
             fs.appendFileSync("film.js", "\nwindow.FILM.audio = \"voiceover.mp3\";\n");
           '
 
