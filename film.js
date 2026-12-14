@@ -6,6 +6,7 @@ window.FILM = {
     { t: 19, lat: 54.71, lon: 20.45, alt: 2600, pitch: 32 },
     { t: 28, lat: 51.44, lon: 4.93, alt: 5500, pitch: 25 }
   ],
+  layers: [],
   zones: [
     { lat: 51.44, lon: 4.93, radiusKm: 18, color: "#ff3b30", label: "Baarle-Nassau / Baarle-Hertog" },
     { lat: 54.71, lon: 20.45, radiusKm: 85, color: "#38bdf8", label: "Kaliningrad" }
